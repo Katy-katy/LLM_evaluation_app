@@ -2,6 +2,14 @@
 
 Simple web app for blind human comparison of two model responses, with SQLite persistence and model-level statistics.
 
+### Evaluation Page
+
+![Evaluation Page](assets/eval_page.png)
+
+### Statistics Page
+
+![Statistics Page](assets/stat_page.png)
+
 ## Current Features
 
 - Blind A/B evaluation (model names are hidden in the UI to reduce bias)
