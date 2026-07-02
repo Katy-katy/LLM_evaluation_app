@@ -115,6 +115,11 @@
         border-bottom: none;
       }
 
+      .total-row td {
+        font-weight: 700;
+        background: #f3faf9;
+      }
+
       .actions {
         display: flex;
         gap: 10px;
@@ -230,13 +235,29 @@
           return;
         }
 
-        perItemRowsEl.innerHTML = perItem
+        const totals = {
+          modelCounts: Object.fromEntries(modelNames.map((name) => [name, 0])),
+          tie: 0,
+          skip: 0,
+          unmapped: 0,
+          total: 0,
+        };
+
+        const itemRows = perItem
           .map(
             (row) => {
               const modelCounts = row.model_win_counts || {};
-              const modelCells = modelNames
-                .map((name) => `<td>${modelCounts[name] ?? 0}</td>`)
-                .join("");
+              const modelCells = modelNames.map((name) => {
+                const value = modelCounts[name] ?? 0;
+                totals.modelCounts[name] += value;
+                return `<td>${value}</td>`;
+              }).join("");
+
+              totals.tie += row.tie ?? 0;
+              totals.skip += row.skip ?? 0;
+              totals.unmapped += row.unmapped ?? 0;
+              totals.total += row.total ?? 0;
+
               return (
               `<tr>
                 <td>${row.item_id}</td>
@@ -250,6 +271,21 @@
             }
           )
           .join("");
+
+        const totalModelCells = modelNames
+          .map((name) => `<td>${totals.modelCounts[name]}</td>`)
+          .join("");
+
+        const totalRow = `<tr class="total-row">
+          <td>All items</td>
+          ${totalModelCells}
+          <td>${totals.tie}</td>
+          <td>${totals.skip}</td>
+          <td>${totals.unmapped}</td>
+          <td>${totals.total}</td>
+        </tr>`;
+
+        perItemRowsEl.innerHTML = `${itemRows}${totalRow}`;
       }
 
       function renderRecent(recentSubmissions) {
