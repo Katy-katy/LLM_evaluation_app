@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Human Evaluation</title>
+    <style>
+      :root {
+        --bg: #f8f7f4;
+        --paper: #fffdf8;
+        --ink: #1f2a37;
+        --accent: #0f766e;
+        --accent-soft: #dff5f2;
+        --line: #d9d2c3;
+        --warn: #b91c1c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at 10% 10%, #fff2cc 0, transparent 40%),
+          radial-gradient(circle at 90% 15%, #dff5f2 0, transparent 35%),
+          var(--bg);
+      }
+
+      .page {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 2rem;
+        letter-spacing: 0.02em;
+      }
+
+      .subtitle {
+        margin: 0 0 20px;
+        color: #4b5563;
+      }
+
+      .controls {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+
+      .controls input {
+        min-width: 260px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--paper);
+      }
+
+      button {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: var(--accent);
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        background: #374151;
+      }
+
+      .status {
+        min-height: 20px;
+        margin: 8px 0 14px;
+        color: #374151;
+      }
+
+      .status.error {
+        color: var(--warn);
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--paper);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.06);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+        text-align: left;
+        padding: 12px;
+      }
+
+      th {
+        background: var(--accent-soft);
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      .query {
+        white-space: pre-wrap;
+        min-width: 260px;
+      }
+
+      .answer {
+        min-width: 340px;
+      }
+
+      .model-tag {
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        background: #ecfeff;
+        color: #0f172a;
+        border: 1px solid #99f6e4;
+        border-radius: 999px;
+        padding: 4px 8px;
+        margin-bottom: 8px;
+      }
+
+      .answer pre {
+        margin: 0;
+        white-space: pre-wrap;
+        font-family: inherit;
+        line-height: 1.4;
+      }
+
+      .choices {
+        min-width: 180px;
+      }
+
+      .choices label {
+        display: block;
+        margin-bottom: 8px;
+        cursor: pointer;
+      }
+
+      .footer-actions {
+        margin-top: 16px;
+        display: flex;
+        gap: 12px;
+      }
+
+      @media (max-width: 900px) {
+        .page {
+          padding: 14px;
+        }
+
+        h1 {
+          font-size: 1.6rem;
+        }
+
+        .query,
+        .answer,
+        .choices {
+          min-width: 220px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>Human Evaluation Table</h1>
+      <p class="subtitle">
+        For each row, choose whether column A or column B has the better answer.
+      </p>
+
+      <div class="controls">
+        <input id="evaluatorName" type="text" placeholder="Evaluator name (optional)" />
+        <button id="reloadBtn" type="button" class="secondary">Reload with new random A/B mapping</button>
+      </div>
+
+      <div id="status" class="status"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Query</th>
+              <th>Column A</th>
+              <th>Column B</th>
+              <th>Pick Better Answer</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <div class="footer-actions">
+        <button id="submitBtn" type="button">Submit Evaluation</button>
+      </div>
+    </div>
+
+    <script>
+      const statusEl = document.getElementById("status");
+      const rowsEl = document.getElementById("rows");
+      const evaluatorInput = document.getElementById("evaluatorName");
+      const submitBtn = document.getElementById("submitBtn");
+      const reloadBtn = document.getElementById("reloadBtn");
+
+      let currentItems = [];
+
+      function setStatus(message, isError = false) {
+        statusEl.textContent = message;
+        statusEl.classList.toggle("error", isError);
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text ?? "";
+        return div.innerHTML;
+      }
+
+      function renderRows(items) {
+        rowsEl.innerHTML = "";
+
+        for (const item of items) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${item.item_id + 1}</td>
+            <td class="query">${escapeHtml(item.query)}</td>
+            <td class="answer">
+              <div class="model-tag">${escapeHtml(item.col_a.model_name)}</div>
+              <pre>${escapeHtml(item.col_a.response)}</pre>
+            </td>
+            <td class="answer">
+              <div class="model-tag">${escapeHtml(item.col_b.model_name)}</div>
+              <pre>${escapeHtml(item.col_b.response)}</pre>
+            </td>
+            <td class="choices">
+              <label><input type="radio" name="item-${item.item_id}" value="A" /> A is better</label>
+              <label><input type="radio" name="item-${item.item_id}" value="B" /> B is better</label>
+              <label><input type="radio" name="item-${item.item_id}" value="tie" /> Tie</label>
+              <label><input type="radio" name="item-${item.item_id}" value="skip" checked /> Skip</label>
+            </td>
+          `;
+          rowsEl.appendChild(tr);
+        }
+      }
+
+      async function loadItems() {
+        setStatus("Loading items...");
+        submitBtn.disabled = true;
+
+        try {
+          const res = await fetch("/api/items");
+          if (!res.ok) {
+            throw new Error(`Failed to load items: ${res.status}`);
+          }
+
+          const data = await res.json();
+          currentItems = data.items || [];
+          renderRows(currentItems);
+          setStatus(`Loaded ${currentItems.length} items.`);
+          submitBtn.disabled = false;
+        } catch (err) {
+          setStatus(err.message || "Error while loading data", true);
+        }
+      }
+
+      function collectResults() {
+        return currentItems.map((item) => {
+          const checked = document.querySelector(`input[name="item-${item.item_id}"]:checked`);
+          return {
+            item_id: item.item_id,
+            winner: checked ? checked.value : "skip",
+          };
+        });
+      }
+
+      async function submitEvaluation() {
+        const payload = {
+          evaluator_name: evaluatorInput.value.trim() || null,
+          results: collectResults(),
+        };
+
+        setStatus("Submitting evaluation...");
+        submitBtn.disabled = true;
+
+        try {
+          const res = await fetch("/api/evaluations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          if (!res.ok) {
+            const errorText = await res.text();
+            throw new Error(errorText || `Failed to save evaluation: ${res.status}`);
+          }
+
+          const data = await res.json();
+          setStatus(`Saved ${data.saved_count} row decisions.`);
+        } catch (err) {
+          setStatus(err.message || "Error while saving evaluation", true);
+        } finally {
+          submitBtn.disabled = false;
+        }
+      }
+
+      submitBtn.addEventListener("click", submitEvaluation);
+      reloadBtn.addEventListener("click", loadItems);
+
+      loadItems();
+    </script>
+  </body>
+</html>

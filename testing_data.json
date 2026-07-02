@@ -1,0 +1,37 @@
+[
+  {
+    "query": "Summarize the key differences between supervised and unsupervised learning in two paragraphs.",
+    "model_1_name": "model_1",
+    "model_1_response": "Supervised learning trains on labeled data, meaning each input is paired with a known output. The model learns a mapping from inputs to targets and is then evaluated on how accurately it predicts labels for unseen examples. Common tasks include classification (such as spam detection) and regression (such as price prediction). Typical algorithms include logistic regression, random forests, support vector machines, and neural networks.\n\nIn contrast, unsupervised learning uses unlabeled data and attempts to discover hidden structure. Instead of predicting a known target, the model groups or compresses data based on patterns and similarity. Common tasks include clustering, dimensionality reduction, and anomaly detection. Representative methods include k-means, hierarchical clustering, Gaussian mixture models, and PCA.",
+    "model_2_name": "model_2",
+    "model_2_response": "Supervised learning depends on labeled examples, where the training set contains both features and correct answers. The objective is predictive performance on a predefined target variable, which makes evaluation straightforward through metrics like accuracy, F1 score, MAE, or RMSE. This paradigm is widely used when historical labeled data is available and clear decision boundaries or numeric targets are needed.\n\nUnsupervised learning, by comparison, works without explicit labels. It is used to uncover latent structure, segment populations, or reduce complexity in high-dimensional datasets. Because there is no ground-truth target, evaluation is often indirect and context-driven (for example, silhouette score, reconstruction error, or downstream utility)."
+  },
+  {
+    "query": "Write a short SQL query to find the top 3 customers by total spend from orders(customer_id, amount).",
+    "model_1_name": "model_1",
+    "model_1_response": "SELECT customer_id, SUM(amount) AS total_spend\nFROM orders\nGROUP BY customer_id\nORDER BY total_spend DESC\nLIMIT 3;",
+    "model_2_name": "model_2",
+    "model_2_response": "SELECT\n  customer_id,\n  SUM(amount) AS total_spend\nFROM orders\nGROUP BY customer_id\nORDER BY SUM(amount) DESC\nFETCH FIRST 3 ROWS ONLY;"
+  },
+  {
+    "query": "Explain why API rate limiting matters for public services in 4-5 sentences.",
+    "model_1_name": "model_1",
+    "model_1_response": "API rate limiting protects shared infrastructure from overload by capping how many requests a client can send in a time window. It helps prevent accidental traffic spikes and abusive behavior, improving reliability for all users. Rate limits also support fair resource distribution so one client cannot monopolize capacity. From a security perspective, they reduce brute-force and scraping risks. Finally, rate limiting makes system performance more predictable and easier to scale.",
+    "model_2_name": "model_2",
+    "model_2_response": "Public APIs need rate limits to remain stable under varying demand. Without limits, a single user or bot can generate enough requests to degrade service quality for everyone else. Limits encourage responsible integration patterns such as caching and batching. They also act as a first-layer defense against abuse and denial-of-service style behavior. Operationally, rate limits help teams forecast usage and control infrastructure costs."
+  },
+  {
+    "query": "Given a Python list of integers, return only even numbers while preserving order.",
+    "model_1_name": "model_1",
+    "model_1_response": "def only_evens(nums):\n    return [n for n in nums if n % 2 == 0]",
+    "model_2_name": "model_2",
+    "model_2_response": "def filter_even(values):\n    result = []\n    for v in values:\n        if v % 2 == 0:\n            result.append(v)\n    return result"
+  },
+  {
+    "query": "Draft a polite email asking to reschedule an interview from Tuesday to Thursday afternoon.",
+    "model_1_name": "model_1",
+    "model_1_response": "Subject: Interview Reschedule Request\n\nHi [Interviewer Name],\n\nThank you again for the opportunity to interview for the role. I wanted to ask whether it would be possible to move our interview currently scheduled for Tuesday to Thursday afternoon.\n\nI apologize for any inconvenience and I am happy to work around your availability on Thursday.\n\nThank you for your understanding.\n\nBest regards,\n[Your Name]",
+    "model_2_name": "model_2",
+    "model_2_response": "Subject: Request to Reschedule Interview\n\nDear [Interviewer Name],\n\nI hope you are doing well. I am writing to ask if we might reschedule my interview from Tuesday to Thursday afternoon, if that works for your schedule.\n\nI appreciate your flexibility and apologize for any inconvenience this may cause.\n\nThank you for your time and consideration.\n\nSincerely,\n[Your Name]"
+  }
+]
