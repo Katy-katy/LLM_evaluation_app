@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DATA_FILE = PROJECT_ROOT / "testing_data.json"
+DATA_DIR = PROJECT_ROOT / "testing_data"
 DB_FILE = PROJECT_ROOT / "evaluations.db"
 
 app = FastAPI(title="Human Eval App")
@@ -61,22 +61,12 @@ def _init_db() -> None:
 
 
 def _load_samples() -> list[dict[str, Any]]:
-    if not DATA_FILE.exists():
-        raise HTTPException(status_code=404, detail="testing_data.json was not found")
-
-    try:
-        raw = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=400, detail="testing_data.json is not valid JSON") from exc
-
-    if not isinstance(raw, list):
-        raise HTTPException(status_code=400, detail="testing_data.json must contain a JSON array")
-
-    return raw
+    default_dataset = _resolve_dataset_file(None)
+    return _load_samples_from_file(default_dataset)
 
 
 def _list_dataset_files() -> list[Path]:
-    files = [p for p in PROJECT_ROOT.glob("testing_data*.json") if p.is_file()]
+    files = [p for p in DATA_DIR.glob("testing_data*.json") if p.is_file()]
 
     def sort_key(path: Path) -> tuple[int, int, str]:
         name = path.name
@@ -100,7 +90,7 @@ def _resolve_dataset_file(dataset_name: str | None) -> Path:
     if not dataset_name:
         return dataset_files[0]
 
-    candidate = PROJECT_ROOT / dataset_name
+    candidate = DATA_DIR / dataset_name
     if candidate in dataset_files:
         return candidate
 
