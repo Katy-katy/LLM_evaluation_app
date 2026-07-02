@@ -1,0 +1,37 @@
+[
+  {
+    "query": "Explain the difference between precision and recall in binary classification.",
+    "model_1_name": "model_1",
+    "model_1_response": "Precision measures how many predicted positives are actually correct, while recall measures how many actual positives were found by the model. Precision is useful when false positives are costly, and recall is useful when false negatives are costly. A high-precision model is selective; a high-recall model is comprehensive.",
+    "model_2_name": "model_2",
+    "model_2_response": "Precision answers: 'Of everything labeled positive, how much was right?' Recall answers: 'Of all real positives, how many did we catch?' In practice, increasing one can reduce the other, so teams often use F1 score to balance both metrics."
+  },
+  {
+    "query": "Write a SQL query to count orders per day from orders(created_at).",
+    "model_1_name": "model_1",
+    "model_1_response": "SELECT DATE(created_at) AS order_date, COUNT(*) AS order_count\nFROM orders\nGROUP BY DATE(created_at)\nORDER BY order_date;",
+    "model_2_name": "model_2",
+    "model_2_response": "SELECT\n  CAST(created_at AS DATE) AS order_date,\n  COUNT(*) AS order_count\nFROM orders\nGROUP BY CAST(created_at AS DATE)\nORDER BY order_date ASC;"
+  },
+  {
+    "query": "Provide a Python function that returns the maximum value in a list, or None for an empty list.",
+    "model_1_name": "model_1",
+    "model_1_response": "def safe_max(values):\n    if not values:\n        return None\n    return max(values)",
+    "model_2_name": "model_2",
+    "model_2_response": "def list_max(nums):\n    return max(nums) if nums else None"
+  },
+  {
+    "query": "In 4 sentences, explain why normalization can help machine learning models.",
+    "model_1_name": "model_1",
+    "model_1_response": "Normalization rescales features so they are on comparable ranges. This helps gradient-based models converge faster and more stably because no single feature dominates updates due to scale alone. It can also improve distance-based methods like k-NN and clustering, where magnitude directly affects similarity. As a result, model performance and training efficiency often improve.",
+    "model_2_name": "model_2",
+    "model_2_response": "Feature normalization reduces scale imbalance across inputs. Without it, large-valued variables can overpower smaller ones even if they are not more informative. Normalization generally improves optimization dynamics and can reduce numerical instability. It is especially important for methods sensitive to distances or gradients."
+  },
+  {
+    "query": "Draft a short, polite message asking a teammate for an update on a task due this week.",
+    "model_1_name": "model_1",
+    "model_1_response": "Hi [Name], hope you're doing well. Could you share a quick update on the [task name] due this week when you have a moment? Thanks so much.",
+    "model_2_name": "model_2",
+    "model_2_response": "Hello [Name], just checking in on the status of [task name] that's due this week. Please let me know where things stand and if you need any support. Thank you."
+  }
+]

@@ -189,6 +189,7 @@
           <option value="B">Layout B: One query at a time</option>
         </select>
         <button id="reloadBtn" type="button" class="secondary">Reload with new random A/B mapping</button>
+        <button id="statsBtn" type="button" class="secondary">Open Stats</button>
       </div>
 
       <div id="status" class="status"></div>
@@ -219,11 +220,14 @@
       const evaluatorInput = document.getElementById("evaluatorName");
       const submitBtn = document.getElementById("submitBtn");
       const reloadBtn = document.getElementById("reloadBtn");
+      const statsBtn = document.getElementById("statsBtn");
       const layoutModeEl = document.getElementById("layoutMode");
 
       let currentItems = [];
       let currentLayout = "A";
       let currentIndex = 0;
+      let currentDataset = "";
+      let nextDataset = null;
 
       function setStatus(message, isError = false) {
         statusEl.textContent = message;
@@ -280,21 +284,24 @@
         setStatus(`Item ${currentIndex + 1}/${currentItems.length}: choose the better answer, then submit.`);
       }
 
-      async function loadItems() {
+      async function loadItems(datasetName = currentDataset) {
         setStatus("Loading items...");
         submitBtn.disabled = true;
 
         try {
-          const res = await fetch("/api/items");
+          const query = datasetName ? `?dataset=${encodeURIComponent(datasetName)}` : "";
+          const res = await fetch(`/api/items${query}`);
           if (!res.ok) {
             throw new Error(`Failed to load items: ${res.status}`);
           }
 
           const data = await res.json();
+          currentDataset = data.dataset || currentDataset;
+          nextDataset = data.next_dataset ?? null;
           currentItems = data.items || [];
           currentIndex = 0;
           if (currentLayout === "A") {
-            setStatus(`Loaded ${currentItems.length} items.`);
+            setStatus(`Loaded ${currentItems.length} items from ${currentDataset}.`);
           }
           renderCurrentView();
           submitBtn.disabled = false;
@@ -303,12 +310,29 @@
         }
       }
 
+      async function handleSetCompleted() {
+        if (nextDataset) {
+          const goNext = window.confirm(
+            `You finished ${currentDataset}. Do you want to work on the next set (${nextDataset})?`
+          );
+          if (goNext) {
+            await loadItems(nextDataset);
+          }
+          return;
+        }
+
+        setStatus("we are done");
+        window.alert("we are done");
+      }
+
       function collectResults() {
         return currentItems.map((item) => {
           const checked = document.querySelector(`input[name="item-${item.item_id}"]:checked`);
           return {
             item_id: item.item_id,
             winner: checked ? checked.value : "skip",
+            model_a_name: item.col_a.model_name,
+            model_b_name: item.col_b.model_name,
           };
         });
       }
@@ -319,6 +343,8 @@
         return {
           item_id: item.item_id,
           winner: checked ? checked.value : "skip",
+          model_a_name: item.col_a.model_name,
+          model_b_name: item.col_b.model_name,
         };
       }
 
@@ -352,13 +378,7 @@
           const data = await res.json();
           if (currentLayout === "A") {
             setStatus(`Submitted. Saved ${data.saved_count} row decisions.`);
-
-            const goNext = window.confirm(
-              "Submitted successfully. Do you want to move to the next testing set?"
-            );
-            if (goNext) {
-              await loadItems();
-            }
+            await handleSetCompleted();
           } else {
             setStatus(
               `Submitted item ${currentIndex + 1}/${currentItems.length}. Saved ${data.saved_count} decision.`
@@ -368,12 +388,7 @@
               currentIndex += 1;
               renderCurrentView();
             } else {
-              const goNext = window.confirm(
-                "You submitted the last item in this testing set. Load the next testing set?"
-              );
-              if (goNext) {
-                await loadItems();
-              }
+              await handleSetCompleted();
             }
           }
         } catch (err) {
@@ -385,6 +400,9 @@
 
       submitBtn.addEventListener("click", submitEvaluation);
       reloadBtn.addEventListener("click", loadItems);
+      statsBtn.addEventListener("click", () => {
+        window.location.href = "/stats";
+      });
       layoutModeEl.addEventListener("change", () => {
         currentLayout = layoutModeEl.value;
         currentIndex = 0;

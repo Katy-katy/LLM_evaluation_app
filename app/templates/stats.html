@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Evaluation Stats</title>
+    <style>
+      :root {
+        --bg: #f8f7f4;
+        --paper: #fffdf8;
+        --ink: #1f2a37;
+        --accent: #0f766e;
+        --accent-soft: #dff5f2;
+        --line: #d9d2c3;
+        --warn: #b91c1c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at 10% 10%, #fff2cc 0, transparent 40%),
+          radial-gradient(circle at 90% 15%, #dff5f2 0, transparent 35%),
+          var(--bg);
+      }
+
+      .page {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: 2rem;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+
+      .status {
+        min-height: 20px;
+        margin: 10px 0 14px;
+        color: #374151;
+      }
+
+      .status.error {
+        color: var(--warn);
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--paper);
+        padding: 12px;
+      }
+
+      .card .label {
+        font-size: 0.85rem;
+        color: #4b5563;
+      }
+
+      .card .value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-top: 6px;
+      }
+
+      .section {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--paper);
+        overflow: hidden;
+        margin-bottom: 16px;
+      }
+
+      .section h2 {
+        margin: 0;
+        font-size: 1.1rem;
+        padding: 10px 12px;
+        background: var(--accent-soft);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        padding: 10px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      button,
+      a.button-link {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: var(--accent);
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+      }
+
+      @media (max-width: 900px) {
+        .page {
+          padding: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="topbar">
+        <h1>Evaluation Statistics</h1>
+        <div class="actions">
+          <button id="refreshBtn" type="button">Refresh</button>
+          <a class="button-link" href="/">Back To Evaluation</a>
+        </div>
+      </div>
+
+      <div id="status" class="status"></div>
+
+      <div class="cards" id="summaryCards"></div>
+
+      <div class="section">
+        <h2>Per-Item Results</h2>
+        <table>
+          <thead id="perItemHead"></thead>
+          <tbody id="perItemRows"></tbody>
+        </table>
+      </div>
+
+      <div class="section">
+        <h2>Recent Submissions</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Timestamp (UTC)</th>
+              <th>Evaluator</th>
+              <th>Decisions</th>
+            </tr>
+          </thead>
+          <tbody id="recentRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      const statusEl = document.getElementById("status");
+      const summaryCardsEl = document.getElementById("summaryCards");
+      const perItemHeadEl = document.getElementById("perItemHead");
+      const perItemRowsEl = document.getElementById("perItemRows");
+      const recentRowsEl = document.getElementById("recentRows");
+      const refreshBtn = document.getElementById("refreshBtn");
+
+      function setStatus(message, isError = false) {
+        statusEl.textContent = message;
+        statusEl.classList.toggle("error", isError);
+      }
+
+      function renderSummary(summary) {
+        const modelWinCounts = summary.model_win_counts || {};
+        const cards = [
+          { label: "Submissions", value: summary.submissions ?? 0 },
+          { label: "Total Decisions", value: summary.total_decisions ?? 0 },
+          ...Object.entries(modelWinCounts).map(([model, wins]) => ({
+            label: `${model} wins`,
+            value: wins,
+          })),
+          { label: "Ties", value: summary.tie_count ?? 0 },
+          { label: "Skips", value: summary.skip_count ?? 0 },
+          { label: "Unmapped", value: summary.unmapped_model_decisions ?? 0 },
+        ];
+
+        summaryCardsEl.innerHTML = cards
+          .map(
+            (c) =>
+              `<div class="card"><div class="label">${c.label}</div><div class="value">${c.value}</div></div>`
+          )
+          .join("");
+      }
+
+      function renderPerItem(perItem, modelNames) {
+        perItemHeadEl.innerHTML =
+          `<tr>
+            <th>Item ID</th>
+            ${modelNames.map((name) => `<th>${name}</th>`).join("")}
+            <th>Tie</th>
+            <th>Skip</th>
+            <th>Unmapped</th>
+            <th>Total</th>
+          </tr>`;
+
+        if (!Array.isArray(perItem) || perItem.length === 0) {
+          perItemRowsEl.innerHTML =
+            `<tr><td colspan="${modelNames.length + 5}">No per-item results yet. Submit evaluations first.</td></tr>`;
+          return;
+        }
+
+        perItemRowsEl.innerHTML = perItem
+          .map(
+            (row) => {
+              const modelCounts = row.model_win_counts || {};
+              const modelCells = modelNames
+                .map((name) => `<td>${modelCounts[name] ?? 0}</td>`)
+                .join("");
+              return (
+              `<tr>
+                <td>${row.item_id}</td>
+                ${modelCells}
+                <td>${row.tie}</td>
+                <td>${row.skip}</td>
+                <td>${row.unmapped}</td>
+                <td>${row.total}</td>
+              </tr>`
+              );
+            }
+          )
+          .join("");
+      }
+
+      function renderRecent(recentSubmissions) {
+        if (!Array.isArray(recentSubmissions) || recentSubmissions.length === 0) {
+          recentRowsEl.innerHTML =
+            '<tr><td colspan="4">No submissions yet.</td></tr>';
+          return;
+        }
+
+        recentRowsEl.innerHTML = recentSubmissions
+          .map(
+            (row) =>
+              `<tr>
+                <td>${row.id}</td>
+                <td>${row.timestamp_utc}</td>
+                <td>${row.evaluator_name}</td>
+                <td>${row.decisions}</td>
+              </tr>`
+          )
+          .join("");
+      }
+
+      async function loadStats() {
+        setStatus("Loading statistics...");
+        refreshBtn.disabled = true;
+
+        try {
+          const res = await fetch("/api/stats");
+          if (!res.ok) {
+            throw new Error(`Failed to load stats: ${res.status}`);
+          }
+
+          const data = await res.json();
+          const modelNames = data.model_names || [];
+          renderSummary(data.summary || {});
+          renderPerItem(data.per_item || [], modelNames);
+          renderRecent(data.recent_submissions || []);
+          setStatus("Statistics loaded (aggregated by model wins).");
+        } catch (err) {
+          setStatus(err.message || "Error while loading stats", true);
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      }
+
+      refreshBtn.addEventListener("click", loadStats);
+      loadStats();
+    </script>
+  </body>
+</html>
