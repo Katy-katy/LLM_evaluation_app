@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import random
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -14,10 +15,15 @@ from starlette.requests import Request
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_FILE = PROJECT_ROOT / "testing_data.json"
-EVALUATIONS_FILE = PROJECT_ROOT / "evaluations.jsonl"
+DB_FILE = PROJECT_ROOT / "evaluations.db"
 
 app = FastAPI(title="Human Eval App")
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
+
+
+@app.on_event("startup")
+def startup() -> None:
+    _init_db()
 
 
 class EvaluationItem(BaseModel):
@@ -28,6 +34,27 @@ class EvaluationItem(BaseModel):
 class EvaluationSubmission(BaseModel):
     evaluator_name: str | None = Field(default=None, max_length=200)
     results: list[EvaluationItem]
+
+
+def _get_db_connection() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _init_db() -> None:
+    with _get_db_connection() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS evaluations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp_utc TEXT NOT NULL,
+                evaluator_name TEXT,
+                results_json TEXT NOT NULL
+            )
+            """
+        )
+        conn.commit()
 
 
 def _load_samples() -> list[dict[str, Any]]:
@@ -93,13 +120,21 @@ def get_items() -> dict[str, Any]:
 @app.post("/api/evaluations")
 def save_evaluations(payload: EvaluationSubmission) -> dict[str, Any]:
     timestamp = datetime.now(timezone.utc).isoformat()
-    row = {
-        "timestamp_utc": timestamp,
-        "evaluator_name": payload.evaluator_name,
-        "results": [item.model_dump() for item in payload.results],
+    results_json = json.dumps([item.model_dump() for item in payload.results], ensure_ascii=False)
+
+    with _get_db_connection() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO evaluations (timestamp_utc, evaluator_name, results_json)
+            VALUES (?, ?, ?)
+            """,
+            (timestamp, payload.evaluator_name, results_json),
+        )
+        conn.commit()
+        evaluation_id = cursor.lastrowid
+
+    return {
+        "status": "ok",
+        "saved_count": len(payload.results),
+        "evaluation_id": evaluation_id,
     }
-
-    with EVALUATIONS_FILE.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(row, ensure_ascii=False) + "\n")
-
-    return {"status": "ok", "saved_count": len(payload.results)}

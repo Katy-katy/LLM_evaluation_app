@@ -8,7 +8,7 @@ Simple web app for human comparison of two model responses.
 - Displays a table with query, Column A response, and Column B response
 - Randomly assigns model 1 / model 2 responses to A/B per item on each load
 - Allows evaluator to choose `A`, `B`, `tie`, or `skip`
-- Saves submissions to `evaluations.jsonl`
+- Saves submissions to `evaluations.db` (SQLite)
 
 ## Run
 
